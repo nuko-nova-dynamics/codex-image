@@ -23,7 +23,7 @@ Use the Images endpoints for all generation and edits. Remove the Responses tran
 
 - The ChatGPT backend chooses size, quality and image model from the prompt. `size`, `quality`, `model`, `n`, `output_format` and `output_compression` are accepted and not applied (see `references/api-recipe.md`). The skill still sends what the user asked for, warns when the response differs, and records the resolved values in the sidecar. An aspect ratio is best requested in the prompt.
 - The response is always PNG. JPEG and WebP are converted locally and need Pillow.
-- The response does not name the image model, so the sidecar's `image_model` is now always null.
+- The response does not name the image model, so the sidecar's `image_model` is now always null. (Superseded 2026-12-15: responses now carry `model`, which the sidecar records.)
 - A proxy route needs a `gpt-image-*` model name to send the request to its Images path; the skill takes the newest one the proxy lists, or `--image-model`.
 
 ## Transparency (amends ADR-0001)

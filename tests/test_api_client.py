@@ -87,10 +87,11 @@ def test_extract_image_returns_b64_and_metadata():
     b64, meta = extract_image({
         "created": 1, "data": [{"b64_json": "QUJD", "generation_id": "g1", "revised_prompt": "rp"}],
         "size": "1536x1024", "quality": "low", "background": "opaque", "output_format": "png",
-        "usage": {"total_tokens": 5},
+        "model": "gpt-image-2-codex", "usage": {"total_tokens": 5},
     })
     assert b64 == "QUJD"
     assert meta["generation_id"] == "g1"
+    assert meta["image_model"] == "gpt-image-2-codex"
     assert meta["revised_prompt"] == "rp"
     assert meta["resolved_size"] == "1536x1024"
     assert meta["resolved_quality"] == "low"
@@ -108,3 +109,8 @@ def test_extract_image_returns_b64_and_metadata():
 def test_extract_image_errors(resp, match):
     with pytest.raises(ParseError, match=match):
         extract_image(resp)
+
+
+def test_extract_image_model_is_none_when_response_omits_it():
+    _, meta = extract_image({"data": [{"b64_json": "QUJD"}]})
+    assert meta["image_model"] is None

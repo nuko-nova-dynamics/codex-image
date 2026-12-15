@@ -506,7 +506,7 @@ def test_sidecar_records_resolved_background_and_size(
 
     sidecar = next(out_dir.glob("*.png.json"))
     data = json.loads(sidecar.read_text())
-    assert data["image_model"] is None  # the Images API does not report it
+    assert data["image_model"] == "gpt-image-2-codex"  # from the response
     assert data["resolved_background"] == "transparent"
     assert data["resolved_size"] == "1536x1024"
     assert data["transparency_mode"] == "native"

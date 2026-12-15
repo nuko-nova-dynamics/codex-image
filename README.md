@@ -3,8 +3,8 @@
 > A Claude Code skill that generates and edits images with GPT Image, billed to your ChatGPT subscription. No `OPENAI_API_KEY` required.
 
 [![skills.sh](https://skills.sh/b/nuko-nova-dynamics/codex-image)](https://skills.sh/nuko-nova-dynamics/codex-image)
-[![release](https://img.shields.io/badge/release-v0.3.0-blue)](CHANGELOG.md)
-[![tests](https://img.shields.io/badge/tests-177%20passing-success)](#development)
+[![release](https://img.shields.io/badge/release-v0.4.0-blue)](CHANGELOG.md)
+[![tests](https://img.shields.io/badge/tests-183%20passing-success)](#development)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 ## Why
@@ -19,7 +19,7 @@ This skill generates images through the same Images endpoints Codex's built-in i
 
 ## Status
 
-**v0.3.0** (2026-11-06). Requests now go to the Images endpoints (`images/generations`, `images/edits`) as Codex itself sends them, replacing the Codex Responses transport that ChatGPT and CLIProxyAPI began rejecting in November 2026. 177 tests passing; generation, edits and native transparency were confirmed live on chatgpt.com, a local relay and a CLIProxyAPI proxy.
+**v0.4.0** (2026-12-15). A rewritten prompting cookbook (the labeled prompt schema and use-case templates from OpenAI's GPT Image 2.6 guide and Codex's own `imagegen` skill), a models reference covering GPT Image 2.5 and 2.6, and sidecars that record the model and token usage the backend now reports. Requests still go to the Images endpoints (`images/generations`, `images/edits`) as Codex itself sends them. 183 tests passing; generation and edits were confirmed live through a local relay on 2026-12-15.
 
 See [`CHANGELOG.md`](CHANGELOG.md) for what's in this release, [`SKILL.md`](SKILL.md) for the contract Claude reads, and [`references/`](references/) for the canonical request recipe and prompting cookbook.
 
@@ -62,8 +62,8 @@ Optional: `--format jpeg`, `--format webp` and `--transparent-mode chroma` need 
 # Multi-turn (the agent passes --from-last to reuse the prior generation)
 /codex-image "now add steam rising"
 
-# Different size + format
-/codex-image "hero banner" --size 2048x1152 --format webp
+# A shape and a format: say the shape in the prompt; webp is converted locally
+/codex-image "wide 16:9 hero banner of a mountain lake at dawn" --format webp
 ```
 
 Full flag reference: `scripts/generate.sh --help`.
@@ -77,7 +77,7 @@ export CODEX_IMAGE_OUT_DIR="./assets/"
 export CODEX_IMAGE_FORMAT="webp"
 ```
 
-Recognized env vars: `CODEX_IMAGE_SIZE`, `CODEX_IMAGE_QUALITY`, `CODEX_IMAGE_FORMAT`, `CODEX_IMAGE_OUT_DIR`, `CODEX_IMAGE_MODEL` (maps to `--image-model`), and `CODEX_IMAGE_HOME` (state dir, default `~/.codex-image`). `CODEX_IMAGE_ORCHESTRATOR` is no longer read. Each flag-backed variable maps to the flag of the same name in [`scripts/generate.py`](scripts/generate.py).
+Recognized env vars: `CODEX_IMAGE_SIZE`, `CODEX_IMAGE_QUALITY`, `CODEX_IMAGE_COMPLEXITY`, `CODEX_IMAGE_FORMAT`, `CODEX_IMAGE_OUT_DIR`, `CODEX_IMAGE_MODEL` (maps to `--image-model`), and `CODEX_IMAGE_HOME` (state dir, default `~/.codex-image`). `CODEX_IMAGE_ORCHESTRATOR` is no longer read. Each flag-backed variable maps to the flag of the same name in [`scripts/generate.py`](scripts/generate.py).
 
 ## Stability
 
@@ -85,11 +85,12 @@ This skill sends its requests wherever Codex's own config sends Codex. It reads 
 
 ## Size, quality and model
 
-On ChatGPT the backend chooses size, quality and image model from the prompt. `--size`, `--quality` and `--image-model` are sent but were not applied in checks on 2026-11-06; the script warns when the result differs and records the resolved values in the sidecar. Put the aspect ratio in the prompt ("square 1:1", "tall vertical 9:16"). On a proxy route the script sends the newest `gpt-image-*` model the proxy lists, because the proxy routes on it. See [`references/api-recipe.md`](references/api-recipe.md).
+On ChatGPT the backend chooses size, quality and image model from the prompt. `--size`, `--quality`, `--complexity` and `--image-model` are sent but were not applied in checks on 2026-12-15 (the response reports `gpt-image-2-codex` whatever model is requested); the script warns when the result differs and records the resolved values in the sidecar. Put the aspect ratio in the prompt ("square 1:1", "tall vertical 9:16"). On a proxy route the script sends the newest `gpt-image-*` model the proxy lists, because the proxy routes on it. See [`references/api-recipe.md`](references/api-recipe.md).
 
 ## Known limitations
 
-- **Size, quality and model are the backend's choice:** inspect `resolved_size` and `resolved_quality` in the sidecar. The response does not name the image model.
+- **Size, quality and model are the backend's choice:** inspect `image_model`, `resolved_size` and `resolved_quality` in the sidecar.
+- **No GIF or SVG:** the public API's GPT Image 2.6 GIF and SVG outputs are not available on this route; the backend refuses GIF and returns PNG for SVG.
 - **Transparency needs the prompt sentence.** `--transparent` sends `background: "transparent"` and appends one sentence to the prompt; the parameter alone returns almost no fully transparent pixels. Verified on opaque subjects; hair, glass, smoke and translucency are untested, so the chroma path survives as `--transparent-mode chroma`. See [ADR-0002](docs/adr/0002-use-the-images-api.md).
 - **No batch:** the backend ignores `n` and returns one image. Multiple images = multiple invocations.
 - **PNG only from the backend:** `--format jpeg` and `--format webp` are converted locally and need Pillow.
@@ -100,8 +101,9 @@ See [`tests/`](tests/) for the full test suite and [`tests/smoke.sh`](tests/smok
 
 ## References
 
-- [`references/api-recipe.md`](references/api-recipe.md) — Images endpoint requests per route, and which fields the backend honors
-- [`references/prompting-cookbook.md`](references/prompting-cookbook.md) — prompting fundamentals + templates
+- [`references/api-recipe.md`](references/api-recipe.md) — Images endpoint requests and responses per route, the sidecar fields, and which fields the backend honors
+- [`references/prompting-cookbook.md`](references/prompting-cookbook.md) — the labeled prompt schema, use-case templates, edit recipes and multi-turn consistency
+- [`references/models.md`](references/models.md) — GPT Image models, what this route actually uses, and deprecations
 - [`references/transparent-image-tips.md`](references/transparent-image-tips.md) — how native transparency works, when it struggles, and the chroma fallback
 - [`CONTEXT.md`](CONTEXT.md) — glossary; defines the transports that reach OpenAI image models
 - [`docs/adr/`](docs/adr/) — architecture decisions
