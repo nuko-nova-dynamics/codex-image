@@ -13,7 +13,7 @@ The public API lets a caller set `size`, `quality`, `complexity` and `model`. On
 ## Fundamentals
 
 1. **Define the result.** Name the subject and the intended use (product photo, ad, diagram, slide). State composition, aspect ratio and any placement that matters.
-2. **Pick a readable format.** One to three sentences for a simple image. Short labeled lines for a complex one. JSON-like structures work too; choose whatever makes the requirements easiest to read and change. No special syntax is needed.
+2. **Pick a readable format.** One to three sentences for a simple image. Short labeled lines or a JSON object for a complex one (see [JSON prompts](#json-prompts)). Choose whatever makes the requirements easiest to read and change; OpenAI's guide treats prose, labeled lines and JSON-like structures as equivalent. No special syntax is needed.
 3. **Describe what is visible.** Materials, light direction, colors, medium. Write "photorealistic" or "real photograph" when that is the goal, plus real texture: pores, fabric wear, material grain, everyday imperfection. Camera terms (35mm film, 50mm lens, shallow depth of field) are appearance cues, not physics. For wide, low-light, rainy or neon scenes, give scale, atmosphere and color instead of mood words.
 4. **Specify people and actions.** Body framing, scale, gaze, object interaction: "full body visible, feet included", "looking down at the open book", "hands naturally gripping the handlebars".
 5. **Specify exact text.** Quote it, say where it sits and how it looks, and how many times it appears. Spell unusual words letter by letter. Ask for no extra text. Check spelling afterwards.
@@ -52,6 +52,35 @@ Avoid: <negative constraints>
 ```
 
 `Scene/backdrop` is the visual setting. It is not the `background` request field, which controls transparency.
+
+## JSON prompts
+
+The same spec can go in as one JSON object, which suits detailed briefs, reference sheets and series where each prompt changes one field. The whole object is the prompt text; the backend reads it like any other text, so there is no schema to satisfy. Use whichever keys fit, and keep the user's exact copy in a `text` field.
+
+```json
+{
+  "use_case": "stylized-concept",
+  "asset_type": "game character reference sheet",
+  "output": "wide 16:9 turnaround sheet on a plain light-gray background",
+  "subject": "desert scout in a long sand-colored coat, leather satchel, wrapped scarf, worn boots",
+  "views": ["front", "three-quarter", "side", "back"],
+  "pose": "neutral A-pose, arms slightly away from the body, same scale in every view",
+  "style": "stylized realism, clean character render",
+  "lighting": "even, flat studio light with no cast shadows, so materials read clearly",
+  "materials": "waxed canvas coat, cracked leather, faded cotton scarf",
+  "palette": ["sand", "rust", "faded indigo"],
+  "text": "",
+  "constraints": ["identical character in every view", "no props beyond the satchel", "no text", "no watermark"]
+}
+```
+
+Pass it as a file so the shell leaves the quotes alone:
+
+```bash
+bash "<skill-dir>/scripts/generate.sh" "$(cat scout.json)"
+```
+
+The rules above still apply inside the object: put the shape in `output`, give `views` or `panels` as lists, list invariants under `constraints` on every edit, and label references (`"input_images": {"1": "edit target", "2": "style reference"}`). The sidecar keeps the full prompt, so the JSON stays next to the image. With `--transparent`, the script appends its sentence after the object; that works as-is.
 
 ## Use-case taxonomy
 

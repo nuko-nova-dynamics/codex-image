@@ -11,6 +11,7 @@ import base64
 import http.client
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -134,6 +135,13 @@ def post_images(
     if isinstance(parsed, dict) and request_id:
         parsed["_request_id"] = request_id
     return parsed
+
+
+def _same_model(requested: str, reported: str) -> bool:
+    """True for the same model, or a dated snapshot of it
+    (gpt-image-2 -> gpt-image-2-2026-04-21). gpt-image-2-codex is a different model."""
+    return reported == requested or re.fullmatch(
+        re.escape(requested) + r"-\d{4}-\d{2}-\d{2}", reported) is not None
 
 
 def _whole_version(version: str) -> str:
@@ -551,9 +559,8 @@ def main(argv: list[str] | None = None) -> int:
         if asked and asked != "auto" and got and asked != got:
             print(f"⚠ Requested {label} {asked}; the backend returned {got}. "
                   f"It picks the {label} from the prompt.", file=sys.stderr)
-    # A dated snapshot of the requested name (gpt-image-2 -> gpt-image-2-2026-04-21) is a match.
     used_model = meta.get("image_model")
-    if args.image_model and used_model and not used_model.startswith(args.image_model):
+    if args.image_model and used_model and not _same_model(args.image_model, used_model):
         print(f"⚠ Requested image model {args.image_model}; the backend used {used_model}.",
               file=sys.stderr)
 

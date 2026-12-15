@@ -4,7 +4,7 @@
 
 [![skills.sh](https://skills.sh/b/nuko-nova-dynamics/codex-image)](https://skills.sh/nuko-nova-dynamics/codex-image)
 [![release](https://img.shields.io/badge/release-v0.4.0-blue)](CHANGELOG.md)
-[![tests](https://img.shields.io/badge/tests-183%20passing-success)](#development)
+[![tests](https://img.shields.io/badge/tests-186%20passing-success)](#development)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 ## Why
@@ -19,7 +19,7 @@ This skill generates images through the same Images endpoints Codex's built-in i
 
 ## Status
 
-**v0.4.0** (2026-12-15). A rewritten prompting cookbook (the labeled prompt schema and use-case templates from OpenAI's GPT Image 2.6 guide and Codex's own `imagegen` skill), a models reference covering GPT Image 2.5 and 2.6, and sidecars that record the model and token usage the backend now reports. Requests still go to the Images endpoints (`images/generations`, `images/edits`) as Codex itself sends them. 183 tests passing; generation and edits were confirmed live through a local relay on 2026-12-15.
+**v0.4.0** (2026-12-15). A rewritten prompting cookbook (the labeled prompt schema and use-case templates from OpenAI's GPT Image 2.6 guide and Codex's own `imagegen` skill), a models reference covering GPT Image 2.5 and 2.6, and sidecars that record the model and token usage the backend now reports. Requests still go to the Images endpoints (`images/generations`, `images/edits`) as Codex itself sends them. 186 tests passing; generation and edits were confirmed live through a local relay on 2026-12-15.
 
 See [`CHANGELOG.md`](CHANGELOG.md) for what's in this release, [`SKILL.md`](SKILL.md) for the contract Claude reads, and [`references/`](references/) for the canonical request recipe and prompting cookbook.
 

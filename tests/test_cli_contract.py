@@ -222,15 +222,20 @@ def test_explicit_image_model_is_sent_and_recorded_as_requested(tmp_path, fixtur
     assert record["image_model"] == "gpt-image-2-codex"
 
 
-@pytest.mark.parametrize("used, warned", [("gpt-image-2-codex", True),
-                                          ("gpt-image-2.5-flare-2026-09-08", False)])
-def test_image_model_override_is_reported(tmp_path, fixture_dir, monkeypatch, capsys, used, warned):
+@pytest.mark.parametrize("asked, used, warned", [
+    ("gpt-image-2.5-flare", "gpt-image-2-codex", True),
+    ("gpt-image-2", "gpt-image-2-codex", True),
+    ("gpt-image-2", "gpt-image-2.6-sunburst", True),
+    ("gpt-image-2.5-flare", "gpt-image-2.5-flare-2026-09-08", False),
+    ("gpt-image-2", "gpt-image-2", False),
+])
+def test_image_model_override_is_reported(tmp_path, fixture_dir, monkeypatch, capsys,
+                                          asked, used, warned):
     _chatgpt_home(tmp_path, fixture_dir, monkeypatch)
     _capture_post(monkeypatch, images_response(model=used))
-    assert generate.main(["x", "--image-model", "gpt-image-2.5-flare",
-                          "--out-dir", str(tmp_path / "out")]) == 0
+    assert generate.main(["x", "--image-model", asked, "--out-dir", str(tmp_path / "out")]) == 0
     err = capsys.readouterr().err
-    assert ("Requested image model gpt-image-2.5-flare; the backend used" in err) is warned
+    assert (f"Requested image model {asked}; the backend used {used}" in err) is warned
 
 
 def test_catalog_request_uses_whole_codex_version():

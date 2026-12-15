@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `SKILL.md` gains a "Write the prompt" section: intent, specificity policy, aspect ratio first, scene → subject → details → constraints, verbatim text, edit invariants, and labeled inputs. The prompt is the only control the ChatGPT backend applies, and the old skill said little about writing one.
 - `references/prompting-cookbook.md` rewritten from OpenAI's GPT Image 2.6 prompting guide and the `imagegen` skill bundled with Codex 0.177: the labeled prompt schema, the 19-slug use-case taxonomy with a tip for each, generation templates that open with the shape (photo, product, UI, infographic, slide, ad, logo, comic, game asset, wireframe), edit recipes, and a consistency workflow across turns.
+- JSON prompts: the cookbook shows the same spec as a JSON object (a character turnaround sheet, checked live), passed with `"$(cat prompt.json)"`, and `SKILL.md` says to write JSON whenever the user or project asks for it.
 - `references/models.md` replaces `references/gpt-image-2.5.md`: the GPT Image 2, 2.5 and 2.6 lineup, deprecations, what this route reports, and how to read provenance.
 - `--complexity {low,medium,high}`, sent as GPT Image 2.6's `complexity` field when given (also `CODEX_IMAGE_COMPLEXITY`). The ChatGPT backend ignores it; a proxy in front of the public API may apply it.
 - Sidecars record the response's token `usage`. Output image tokens show the resolved quality (343 at `low`, 1372 at `medium`).
@@ -18,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The sidecar's `image_model` and `--verbose` now show the model the response reports (`gpt-image-2-codex` on ChatGPT, checked 2026-12-15) instead of always null, and an explicit `--image-model` that the backend overrides prints a warning.
+- The sidecar's `image_model` and `--verbose` now show the model the response reports (`gpt-image-2-codex` on ChatGPT, checked 2026-12-15) instead of always null, and an explicit `--image-model` that the backend overrides prints a warning (an exact match or a dated snapshot such as `gpt-image-2-2026-04-21` counts as honored; `gpt-image-2-codex` does not).
 - `--quality xhigh` and `--quality max` are sent unchanged instead of as `high`: GPT Image 2.5 and 2.6 accept them, and the ChatGPT backend ignores quality values it does not apply.
 - `references/transparent-image-tips.md`: drops the "raise quality" escalation step (the backend ignores `quality`) and adds OpenAI's guidance: repeat the transparency request on edits, and only decoded alpha counts, not a drawn checkerboard.
 - `SKILL.md`: an error-handling section (usage limits, `moderation_blocked`, edit timeouts); GIF and SVG listed as unavailable on this route (`GIF output is not enabled for this request`, checked live); the stale `gpt-image-1.5` note updated now that the model is shut down.

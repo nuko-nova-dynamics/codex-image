@@ -8,7 +8,7 @@ On the ChatGPT route the backend picks the model. Every response on 2026-12-15 r
 
 OpenAI's announcements say Images 2.5 (2026-09-08) and Images 2.6 (2026-11-04) reached ChatGPT and Codex. No response, header or doc ties a subscription request to a specific 2.5 or 2.6 API model, and Codex's docs still name `gpt-image-2`. Treat `gpt-image-2-codex` as a label: it is what the backend reports, not proof of which weights ran. openai/codex#59890 and #43965 track requests to expose or select the model.
 
-So in prose, report the model as the sidecar's `image_model` value, and don't promise a 2.5 or 2.6 feature the route does not offer (see `api-recipe.md`: `size`, `quality`, `complexity`, SVG and GIF all have no effect here).
+So in prose, quote the sidecar's `image_model` as the label the backend reports, not as the model version (don't tell the user the image is GPT Image 2), and don't promise a 2.5 or 2.6 feature the route does not offer (see `api-recipe.md`: `size`, `quality`, `complexity`, SVG and GIF all have no effect here).
 
 On a proxy route the script sends the newest `gpt-image-*` model the proxy lists under `/models` (or `--image-model`), and the proxy's response `model` is what ran.
 
