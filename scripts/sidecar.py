@@ -22,8 +22,9 @@ class GenerationRecord:
     response_id: str
     ts: str
     account_id: str
-    # Observed from the response, never copied from the request. The Images API
-    # does not report the image model, so `image_model` stays None. A native
+    # Observed from the response, never copied from the request. `image_model`
+    # is the response's `model` field, or None when it is absent (responses
+    # before 2026-12, and some proxies, omit it). A native
     # transparency run is confirmed by `resolved_background == "transparent"`.
     # `response_id` holds the per-image generation ID (or the request ID).
     image_model: str | None = None
@@ -32,6 +33,9 @@ class GenerationRecord:
     requested_image_model: str | None = None
     resolved_quality: str | None = None
     resolved_size: str | None = None
+    # Token usage as the response reports it. Output image tokens track the
+    # resolved quality (343 at low, 1372 at medium on 2026-12-15).
+    usage: dict | None = None
 
 
 def write_record(

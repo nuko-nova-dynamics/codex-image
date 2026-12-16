@@ -11,6 +11,7 @@ import base64
 import http.client
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -26,7 +27,7 @@ import redact
 import retry as retry_mod
 import sidecar
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 
 class CodexCliError(RuntimeError):
@@ -136,6 +137,13 @@ def post_images(
     return parsed
 
 
+def _same_model(requested: str, reported: str) -> bool:
+    """True for the same model, or a dated snapshot of it
+    (gpt-image-2 -> gpt-image-2-2026-04-21). gpt-image-2-codex is a different model."""
+    return reported == requested or re.fullmatch(
+        re.escape(requested) + r"-\d{4}-\d{2}-\d{2}", reported) is not None
+
+
 def _whole_version(version: str) -> str:
     """`0.144.0-alpha.4` -> `0.144.0`, as Codex's `client_version_to_whole` does for catalog lookups."""
     return ".".join(version.split("-")[0].split("+")[0].split(".")[:3])
@@ -243,8 +251,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                         "in the prompt instead (for example 'square 1:1').")
     p.add_argument("--quality", default=os.environ.get("CODEX_IMAGE_QUALITY"),
                    choices=["low", "medium", "high", "auto", "xhigh", "max"],
-                   help="Requested quality, sent as `quality` (xhigh/max are sent as high). "
-                        "The ChatGPT backend currently picks quality itself.")
+                   help="Requested quality, sent as `quality`. xhigh and max exist only on "
+                        "GPT Image 2.5 and 2.6. The ChatGPT backend currently picks quality "
+                        "itself and ignores this.")
+    p.add_argument("--complexity", default=os.environ.get("CODEX_IMAGE_COMPLEXITY"),
+                   choices=["low", "medium", "high"],
+                   help="Planning effort before rendering, sent as `complexity` (GPT Image "
+                        "2.6). The ChatGPT backend currently ignores it; a proxy in front of "
+                        "the public API may apply it.")
     p.add_argument("--image-model", default=os.environ.get("CODEX_IMAGE_MODEL"),
                    help="Image model sent as `model`. Omit it: on ChatGPT the backend picks "
                         "the model; on a proxy the newest gpt-image model it lists is used.")
@@ -471,12 +485,6 @@ def main(argv: list[str] | None = None) -> int:
         effective_prompt = transparency.apply_chroma_key_suffix(args.prompt, key)
         effective_background = "opaque"
 
-    requested_quality = args.quality
-    if requested_quality in ("xhigh", "max"):
-        print(f"⚠ --quality {requested_quality} is not an Images API value; sending high.",
-              file=sys.stderr)
-        requested_quality = "high"
-
     if route.kind == "chatgpt":
         try:
             cli_version = _detect_codex_cli_version()
@@ -513,7 +521,8 @@ def main(argv: list[str] | None = None) -> int:
         prompt=effective_prompt,
         background=effective_background,
         size=args.size,
-        quality=requested_quality,
+        quality=args.quality,
+        complexity=args.complexity,
         moderation=args.moderation,
         model=image_model,
         input_images=resolved or None,
@@ -546,14 +555,19 @@ def main(argv: list[str] | None = None) -> int:
     request_id = resp.get("_request_id")
 
     for asked, got, label in ((args.size, meta.get("resolved_size"), "size"),
-                              (requested_quality, meta.get("resolved_quality"), "quality")):
+                              (args.quality, meta.get("resolved_quality"), "quality")):
         if asked and asked != "auto" and got and asked != got:
             print(f"⚠ Requested {label} {asked}; the backend returned {got}. "
                   f"It picks the {label} from the prompt.", file=sys.stderr)
+    used_model = meta.get("image_model")
+    if args.image_model and used_model and not _same_model(args.image_model, used_model):
+        print(f"⚠ Requested image model {args.image_model}; the backend used {used_model}.",
+              file=sys.stderr)
 
     if args.verbose:
         # meta values are server-derived; redact before printing (spec: token-safe diagnostics)
         print(f"  generation_id    = {meta.get('generation_id')}", file=sys.stderr)
+        print(f"  image_model      = {meta.get('image_model') or '(not reported)'}", file=sys.stderr)
         print(f"  request_id       = {request_id}", file=sys.stderr)
         print(f"  resolved_size    = {meta.get('resolved_size')}", file=sys.stderr)
         print(f"  resolved_quality = {meta.get('resolved_quality')}", file=sys.stderr)
@@ -669,18 +683,19 @@ def main(argv: list[str] | None = None) -> int:
         prompt=args.prompt,
         revised_prompt=meta.get("revised_prompt") or "",
         size=args.size or "auto",
-        quality=requested_quality or "auto",
+        quality=args.quality or "auto",
         format=args.output_format,
         is_transparent=is_transparent,
         input_image=_sidecar_safe_ref(unique_originals[0]) if unique_originals else None,
         response_id=meta.get("generation_id") or request_id or "",
         ts=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         account_id=af.account_id if af else f"provider:{route.name}",
-        image_model=None,
+        image_model=meta.get("image_model"),
         requested_image_model=image_model,
         resolved_quality=meta.get("resolved_quality"),
         resolved_background=meta.get("resolved_background"),
         resolved_size=meta.get("resolved_size"),
+        usage=meta.get("usage"),
         transparency_mode=transparent_mode if is_transparent else None,
     )
     last_path = _codex_image_home() / "last.json"

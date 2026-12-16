@@ -2,7 +2,7 @@
 
 `--transparent` asks the model for a real alpha channel. It does **not** run a background-removal step.
 
-Mechanism: the request sends `background: "transparent"` and appends one sentence to your prompt; the Images endpoint returns RGBA. The sentence is what clears the background: the parameter alone returned a nearly uniform alpha channel on 2026-11-06. Full reasoning in [ADR-0001](../docs/adr/0001-request-transparency-in-the-prompt.md) and [ADR-0002](../docs/adr/0002-use-the-images-api.md).
+Mechanism: the request sends `background: "transparent"` and appends one sentence to your prompt; the Images endpoint returns RGBA. The sentence is what clears the background: the parameter alone returned a nearly uniform alpha channel on 2026-11-06. OpenAI's prompting guide gives the same recipe: "Request both an isolated subject in the prompt and `background="transparent"` in the API." Full reasoning in [ADR-0001](../docs/adr/0001-request-transparency-in-the-prompt.md) and [ADR-0002](../docs/adr/0002-use-the-images-api.md).
 
 No Pillow needed. The native path writes the bytes the model returned.
 
@@ -20,6 +20,10 @@ Two consequences worth knowing.
 
 **A prompt that describes a backdrop can defeat it.** Prompt instructions outrank the request parameter. "A mug on a wooden table in a sunlit studio" describes a scene, and the model may render that scene instead of isolating the subject. If you want a cutout, describe the subject, not its surroundings.
 
+**Edits forget it unless you repeat it.** When you edit a transparent image with `--from-last`, pass `--transparent` again and say "keep the transparent background" in the prompt.
+
+**A drawn checkerboard is not transparency.** The model can paint the grey-and-white grid instead of clearing the pixels. Only the decoded alpha channel counts.
+
 ## Validate the result
 
 The skill checks the saved file and warns on stderr if the result has no alpha channel, or has one that is entirely opaque. It still saves the image, because you have already paid for it.
@@ -33,9 +37,8 @@ Verified so far on opaque glazed ceramic. Unverified on hair, fur, feathers, smo
 If a cutout disappoints, escalate in this order:
 
 1. **Re-prompt.** Strip scene and backdrop language; name the subject and nothing else.
-2. **Raise quality.** `--quality medium` for fine edges and small text.
-3. **Chroma fallback.** `--transparent-mode chroma` (needs Pillow). You control the key plate, which helps when the model insists on grounding the subject with a shadow you do not want.
-4. **Adobe MCP.** `--transparent-mode chroma --bg-tool=none` to keep the un-stripped key plate, then apply the Adobe background-removal tool yourself and overwrite the file. Better than chroma-key on translucency. `--bg-tool=adobe` is **not** a thing the script can do; it is rejected in preflight, because the MCP call has to happen in the calling agent.
+2. **Chroma fallback.** `--transparent-mode chroma` (needs Pillow). You control the key plate, which helps when the model insists on grounding the subject with a shadow you do not want.
+3. **Adobe MCP.** `--transparent-mode chroma --bg-tool=none` to keep the un-stripped key plate, then apply the Adobe background-removal tool yourself and overwrite the file. Better than chroma-key on translucency. `--bg-tool=adobe` is **not** a thing the script can do; it is rejected in preflight, because the MCP call has to happen in the calling agent.
 
 ## Chroma fallback details
 
@@ -52,6 +55,6 @@ Where chroma reliably fails: truly translucent bodies (the key punches through t
 
 PNG (default) and WebP carry alpha. JPEG cannot, and `--transparent --format jpeg` fails before spending a generation.
 
-## A note on size
+## Size and quality
 
-Requested `size` and `quality` are advisory on this transport. Transparent runs have come back at resolutions that were neither requested nor documented presets. Check the saved file rather than assuming.
+The backend ignores requested `size` and `quality`. Transparent runs come back at `medium` quality (about 1372 output image tokens at 1536x1024, against 343 for an opaque `low` image), and at whatever shape the prompt implies. Put the aspect ratio in the prompt and check `resolved_size` in the sidecar.

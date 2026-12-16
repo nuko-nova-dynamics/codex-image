@@ -67,6 +67,7 @@ def images_response(b64: str | None = None, **overrides) -> dict:
         "quality": "low",
         "background": "opaque",
         "output_format": "png",
+        "model": "gpt-image-2-codex",
         "usage": {"input_tokens": 17, "output_tokens": 343, "total_tokens": 360},
     }
     resp.update(overrides)

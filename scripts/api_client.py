@@ -12,7 +12,8 @@ Live checks on 2026-11-06 against chatgpt.com/backend-api/codex (Pro plan):
 the backend chooses size, quality and image model from the prompt. It accepts
 `size`, `quality`, `n`, `output_format`, `output_compression`, `moderation`,
 `model` and unknown fields without error but does not apply them, and always
-returns one PNG. `background: "transparent"` is honored and returns RGBA.
+returns one PNG. Since 2026-12 the response names the model it used
+(`"model": "gpt-image-2-codex"` on 2026-12-15). `background: "transparent"` is honored and returns RGBA.
 `images` is required on edits. See references/api-recipe.md.
 """
 from __future__ import annotations
@@ -33,6 +34,7 @@ def build_body(
     background: str = "auto",
     size: str | None = None,
     quality: str | None = None,
+    complexity: str | None = None,
     moderation: str | None = None,
     model: str | None = None,
     input_images: list[str] | None = None,
@@ -43,7 +45,8 @@ def build_body(
     `quality` and `moderation` are sent only when the caller set them; the
     ChatGPT backend currently ignores them, but a proxy or a future backend
     may not. `model` is sent only when known: a proxy needs it to route the
-    request to its Images API path, while ChatGPT ignores it.
+    request to its Images API path, while ChatGPT ignores it. `complexity`
+    is a GPT Image 2.6 field, sent only when set.
     """
     body: dict = {"prompt": prompt, "background": background}
     if model:
@@ -52,6 +55,8 @@ def build_body(
         body["size"] = size
     if quality:
         body["quality"] = quality
+    if complexity:
+        body["complexity"] = complexity
     if moderation and moderation != "auto":
         body["moderation"] = moderation
     if input_images:
@@ -128,6 +133,7 @@ def extract_image(resp: dict) -> tuple[str, dict]:
         raise ParseError("no image in response (data[0] has no b64_json)")
     meta = {
         "generation_id": first.get("generation_id"),
+        "image_model": resp.get("model"),
         "revised_prompt": first.get("revised_prompt"),
         "resolved_size": resp.get("size"),
         "resolved_quality": resp.get("quality"),

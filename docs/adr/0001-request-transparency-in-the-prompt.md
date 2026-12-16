@@ -19,7 +19,7 @@ Codex Responses probes requesting each variant with an opaque background still r
 This verifies that the requested identities were not returned; it does not prove that the model field can never be honored.
 The skill exposes an experimental request flag and preserves the response identity separately.
 Transparency was not retested; this decision remains in effect.
-See [compatibility checks](../../references/gpt-image-2.5.md).
+See [model notes](../../references/models.md).
 
 ## Why the parameter is refused
 

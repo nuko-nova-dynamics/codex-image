@@ -166,14 +166,32 @@ def test_deprecated_orchestrator_and_effort_warn_but_succeed(tmp_path, fixture_d
 
 
 @pytest.mark.parametrize("quality", ["xhigh", "max"])
-def test_xhigh_and_max_are_sent_as_high(tmp_path, fixture_dir, monkeypatch, capsys, quality):
+def test_xhigh_and_max_are_sent_unchanged(tmp_path, fixture_dir, monkeypatch, quality):
+    # GPT Image 2.5 and 2.6 accept them; ChatGPT ignores quality values it does not apply.
     _chatgpt_home(tmp_path, fixture_dir, monkeypatch)
-    captured = _capture_post(monkeypatch, images_response(quality="high"))
+    captured = _capture_post(monkeypatch, images_response(quality=quality))
     target = tmp_path / "out.png"
     assert generate.main(["x", "--quality", quality, "--out", str(target)]) == 0
-    assert captured["body"]["quality"] == "high"
-    assert f"--quality {quality} is not an Images API value; sending high" in capsys.readouterr().err
-    assert json.loads(target.with_suffix(".png.json").read_text())["quality"] == "high"
+    assert captured["body"]["quality"] == quality
+    assert json.loads(target.with_suffix(".png.json").read_text())["quality"] == quality
+
+
+def test_complexity_is_sent_only_when_given(tmp_path, fixture_dir, monkeypatch):
+    _chatgpt_home(tmp_path, fixture_dir, monkeypatch)
+    captured = _capture_post(monkeypatch)
+    assert generate.main(["x", "--out-dir", str(tmp_path / "a")]) == 0
+    assert "complexity" not in captured["body"]
+    assert generate.main(["x", "--complexity", "low", "--out-dir", str(tmp_path / "b")]) == 0
+    assert captured["body"]["complexity"] == "low"
+
+
+def test_sidecar_records_reported_usage(tmp_path, fixture_dir, monkeypatch):
+    _chatgpt_home(tmp_path, fixture_dir, monkeypatch)
+    _capture_post(monkeypatch)
+    target = tmp_path / "out.png"
+    assert generate.main(["x", "--out", str(target)]) == 0
+    record = json.loads(target.with_suffix(".png.json").read_text())
+    assert record["usage"]["output_tokens"] == 343
 
 
 def test_backend_overrides_of_size_and_quality_are_reported(tmp_path, fixture_dir, monkeypatch, capsys):
@@ -200,8 +218,24 @@ def test_explicit_image_model_is_sent_and_recorded_as_requested(tmp_path, fixtur
     assert captured["body"]["model"] == "gpt-image-2.5-flare"
     record = json.loads(target.with_suffix(".png.json").read_text())
     assert record["requested_image_model"] == "gpt-image-2.5-flare"
-    # The Images API does not report the model it used.
-    assert record["image_model"] is None
+    # The response reports the model it used, which can differ from the request.
+    assert record["image_model"] == "gpt-image-2-codex"
+
+
+@pytest.mark.parametrize("asked, used, warned", [
+    ("gpt-image-2.5-flare", "gpt-image-2-codex", True),
+    ("gpt-image-2", "gpt-image-2-codex", True),
+    ("gpt-image-2", "gpt-image-2.6-sunburst", True),
+    ("gpt-image-2.5-flare", "gpt-image-2.5-flare-2026-09-08", False),
+    ("gpt-image-2", "gpt-image-2", False),
+])
+def test_image_model_override_is_reported(tmp_path, fixture_dir, monkeypatch, capsys,
+                                          asked, used, warned):
+    _chatgpt_home(tmp_path, fixture_dir, monkeypatch)
+    _capture_post(monkeypatch, images_response(model=used))
+    assert generate.main(["x", "--image-model", asked, "--out-dir", str(tmp_path / "out")]) == 0
+    err = capsys.readouterr().err
+    assert (f"Requested image model {asked}; the backend used {used}" in err) is warned
 
 
 def test_catalog_request_uses_whole_codex_version():

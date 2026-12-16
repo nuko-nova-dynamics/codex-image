@@ -57,8 +57,8 @@ The chat model the removed Codex Responses transport named in `model` to call th
 _Avoid_: using it for the image model
 
 **Image model**:
-The model that actually renders pixels. The Images endpoints do not report it, and the ChatGPT backend ignores a requested one. The skill sends `--image-model` (or, on a proxy, the newest listed `gpt-image-*`) only so a proxy can route the request.
-_Avoid_: asserting a specific image model in prose — read it from the response
+The model that actually renders pixels. Since 2026-12 the Images endpoints report it in the response's `model` field (`gpt-image-2-codex` on ChatGPT), and the ChatGPT backend ignores a requested one. The skill sends `--image-model` (or, on a proxy, the newest listed `gpt-image-*`) only so a proxy can route the request. See [references/models.md](./references/models.md).
+_Avoid_: asserting a specific image model in prose; read it from the sidecar's `image_model`
 
 **Reference**:
 An input image supplied for style, composition, or mood, producing a new image.
